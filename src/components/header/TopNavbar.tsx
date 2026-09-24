@@ -134,6 +134,15 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           
           <button
             type="button"
+            onClick={onLoadSample}
+            className="hidden lg:inline-flex px-2.5 py-1 text-[13px] font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+            title="Load reference sample data"
+          >
+            Sample
+          </button>
+          
+          <button
+            type="button"
             onClick={onStartBlank}
             className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 text-[13px] font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
             title="Clear form and start blank"
