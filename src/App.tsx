@@ -1,0 +1,139 @@
+import React, { useState, useRef } from 'react';
+import { TopNavbar } from './components/header/TopNavbar';
+import { FormPanel } from './components/form/FormPanel';
+import { PreviewPanel } from './components/preview/PreviewPanel';
+import { ApiKeyModal } from './components/common/ApiKeyModal';
+import { useResumeStorage } from './hooks/useResumeStorage';
+import { downloadResumePdf, printResume } from './services/pdf/pdfExport';
+import { FileText, Eye } from 'lucide-react';
+
+export const App: React.FC = () => {
+  const {
+    data,
+    lastSaved,
+    isSaving,
+    loadSample,
+    startBlank,
+    updatePersonalInfo,
+    updateEducation,
+    updateSkills,
+    updateExperience,
+    updateProjects,
+    updateHackathons,
+    updateCertifications,
+  } = useResumeStorage();
+
+  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [mobileTab, setMobileTab] = useState<'form' | 'preview'>('form');
+  const resumeRef = useRef<HTMLDivElement>(null);
+
+  const handleExportPdf = async () => {
+    if (!resumeRef.current) return;
+    setIsExportingPdf(true);
+    try {
+      const filename = data.personalInfo.fullName
+        ? `${data.personalInfo.fullName.replace(/\s+/g, '_')}_Resume.pdf`
+        : 'Resume.pdf';
+      await downloadResumePdf(resumeRef.current, filename);
+    } catch (err) {
+      console.error('Failed to download PDF:', err);
+      alert('Could not generate PDF. Please try using the Print button to save as PDF.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handlePrint = () => {
+    printResume();
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white text-[#111111]">
+      {/* Top Navbar */}
+      <TopNavbar
+        lastSaved={lastSaved}
+        isSaving={isSaving}
+        onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
+        onLoadSample={loadSample}
+        onStartBlank={startBlank}
+        onPrint={handlePrint}
+        onExportPdf={handleExportPdf}
+        isExportingPdf={isExportingPdf}
+      />
+
+      {/* Mobile Tab Switcher */}
+      <div className="lg:hidden flex items-center justify-around border-b border-gray-200 bg-white px-4 py-2 sticky top-[60px] z-30 print:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileTab('form')}
+          className={`flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-medium rounded-lg transition-colors ${
+            mobileTab === 'form'
+              ? 'bg-blue-50 text-blue-700'
+              : 'text-gray-600 hover:bg-gray-100'
+          }`}
+        >
+          <FileText size={15} />
+          <span>Editor</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('preview')}
+          className={`flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-medium rounded-lg transition-colors ${
+            mobileTab === 'preview'
+              ? 'bg-blue-50 text-blue-700'
+              : 'text-gray-600 hover:bg-gray-100'
+          }`}
+        >
+          <Eye size={15} />
+          <span>A4 Preview</span>
+        </button>
+      </div>
+
+      {/* Main Two-Panel Layout */}
+      <main className="flex-1 flex flex-col lg:flex-row h-[calc(100vh-60px)] overflow-hidden print:overflow-visible print:h-auto">
+        {/* Left Panel: Form Input */}
+        <section
+          className={`lg:w-[42%] xl:w-[40%] h-full border-r border-[#eeeeee] bg-white flex flex-col print:hidden ${
+            mobileTab === 'form' ? 'block' : 'hidden lg:flex'
+          }`}
+        >
+          <FormPanel
+            data={data}
+            onUpdatePersonalInfo={updatePersonalInfo}
+            onUpdateEducation={updateEducation}
+            onUpdateSkills={updateSkills}
+            onUpdateExperience={updateExperience}
+            onUpdateProjects={updateProjects}
+            onUpdateHackathons={updateHackathons}
+            onUpdateCertifications={updateCertifications}
+            onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
+          />
+        </section>
+
+        {/* Right Panel: Live A4 Preview */}
+        <section
+          className={`lg:w-[58%] xl:w-[60%] h-full bg-[#f5f5f5] flex flex-col print:w-full print:flex ${
+            mobileTab === 'preview' ? 'block' : 'hidden lg:flex'
+          }`}
+        >
+          <PreviewPanel
+            data={data}
+            resumeRef={resumeRef}
+            onExportPdf={handleExportPdf}
+            onPrint={handlePrint}
+            isExportingPdf={isExportingPdf}
+          />
+        </section>
+      </main>
+
+      {/* API Key Modal */}
+      <ApiKeyModal
+        isOpen={isApiKeyModalOpen}
+        onClose={() => setIsApiKeyModalOpen(false)}
+      />
+    </div>
+  );
+};
+
+export default App;
