@@ -106,7 +106,11 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
 
                 {/* Compact single-line contact information */}
                 <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[9.5pt] text-black mt-1.5 font-latex">
-                  {personalInfo.phone && <span>{personalInfo.phone}</span>}
+                  {personalInfo.phone && (
+                    <a href={`tel:${personalInfo.phone.replace(/\s+/g, '')}`} className="text-black hover:underline">
+                      {personalInfo.phone}
+                    </a>
+                  )}
 
                   {personalInfo.phone && personalInfo.email && <span className="select-none">|</span>}
                   {personalInfo.email && (
