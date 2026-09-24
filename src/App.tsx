@@ -10,6 +10,7 @@ import { FileText, Eye } from 'lucide-react';
 export const App: React.FC = () => {
   const {
     data,
+    setData,
     lastSaved,
     isSaving,
     loadSample,
@@ -48,6 +49,32 @@ export const App: React.FC = () => {
     printResume();
   };
 
+  const handleExportData = () => {
+    const jsonString = JSON.stringify(data, null, 2);
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'resume-data.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportData = (jsonString: string) => {
+    try {
+      const parsed = JSON.parse(jsonString);
+      if (parsed && typeof parsed === 'object' && 'personalInfo' in parsed) {
+        setData(parsed);
+      } else {
+        alert('Invalid resume data format.');
+      }
+    } catch (e) {
+      alert('Failed to parse JSON file.');
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#111111]">
       {/* Top Navbar */}
@@ -60,6 +87,8 @@ export const App: React.FC = () => {
         onPrint={handlePrint}
         onExportPdf={handleExportPdf}
         isExportingPdf={isExportingPdf}
+        onExportData={handleExportData}
+        onImportData={handleImportData}
       />
 
       {/* Mobile Tab Switcher */}

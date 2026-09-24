@@ -1,5 +1,5 @@
-import React from 'react';
-import { Download, Printer, Key, Check, RotateCcw } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Download, Printer, Key, Check, RotateCcw, Upload, FileJson } from 'lucide-react';
 import { getGeminiApiKey } from '../../services/ai/geminiProvider';
 
 interface TopNavbarProps {
@@ -11,6 +11,8 @@ interface TopNavbarProps {
   onPrint: () => void;
   onExportPdf: () => void;
   isExportingPdf: boolean;
+  onExportData: () => void;
+  onImportData: (data: string) => void;
 }
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({
@@ -22,11 +24,35 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onPrint,
   onExportPdf,
   isExportingPdf,
+  onExportData,
+  onImportData,
 }) => {
   const hasKey = Boolean(getGeminiApiKey());
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const result = event.target?.result;
+        if (typeof result === 'string') {
+          onImportData(result);
+        }
+      } catch (err) {
+        alert('Failed to parse imported file. Make sure it is a valid JSON resume file.');
+      }
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
 
   return (
-    <header className="h-[60px] border-b border-[#eeeeee] bg-white sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between transition-colors">
+    <header className="h-[60px] border-b border-[#eeeeee] bg-white sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between transition-colors print:hidden">
       {/* Brand / Logo */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
@@ -65,7 +91,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         <button
           type="button"
           onClick={onOpenApiKeyModal}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors border border-transparent hover:border-gray-200"
+          className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors border border-transparent hover:border-gray-200"
           title="Configure Gemini API Key"
         >
           <Key size={14} className={hasKey ? 'text-emerald-600' : 'text-amber-500'} />
@@ -78,19 +104,38 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         </button>
 
         {/* Quick data options */}
-        <div className="hidden md:flex items-center border-l border-r border-gray-200 px-1 mx-1 gap-1">
+        <div className="flex items-center border-l border-r border-gray-200 px-1 mx-1 gap-1">
+          {/* Hidden File Input */}
+          <input
+            type="file"
+            accept=".json"
+            ref={fileInputRef}
+            className="hidden"
+            onChange={handleFileChange}
+          />
           <button
             type="button"
-            onClick={onLoadSample}
-            className="px-2.5 py-1 text-[13px] font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
-            title="Load reference sample data"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[13px] font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+            title="Import Data (.json)"
           >
-            Sample
+            <Upload size={14} />
+            <span className="hidden md:inline">Import</span>
           </button>
           <button
             type="button"
-            onClick={onStartBlank}
+            onClick={onExportData}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-[13px] font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
+            title="Export Data (.json)"
+          >
+            <FileJson size={14} />
+            <span className="hidden md:inline">Export</span>
+          </button>
+          
+          <button
+            type="button"
+            onClick={onStartBlank}
+            className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 text-[13px] font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors"
             title="Clear form and start blank"
           >
             <RotateCcw size={12} />
@@ -102,7 +147,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         <button
           type="button"
           onClick={onPrint}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors border border-gray-200"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-medium text-gray-700 hover:bg-gray-100 rounded-lg transition-colors border border-gray-200"
           title="Print using system print dialog"
         >
           <Printer size={15} />
@@ -118,7 +163,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           title="Download single-page A4 PDF"
         >
           <Download size={15} />
-          <span>{isExportingPdf ? 'Exporting...' : 'Export PDF'}</span>
+          <span className="hidden sm:inline">{isExportingPdf ? 'Exporting...' : 'Export PDF'}</span>
+          <span className="sm:hidden">{isExportingPdf ? 'Wait...' : 'PDF'}</span>
         </button>
       </div>
     </header>
