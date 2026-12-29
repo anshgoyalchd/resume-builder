@@ -26,17 +26,17 @@ export const App: React.FC = () => {
 
   const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [isCompactMode, setIsCompactMode] = useState(false);
   const [mobileTab, setMobileTab] = useState<'form' | 'preview'>('form');
   const resumeRef = useRef<HTMLDivElement>(null);
 
   const handleExportPdf = async () => {
-    if (!resumeRef.current) return;
     setIsExportingPdf(true);
     try {
       const filename = data.personalInfo.fullName
         ? `${data.personalInfo.fullName.replace(/\s+/g, '_')}_Resume.pdf`
         : 'Resume.pdf';
-      await downloadResumePdf(resumeRef.current, filename);
+      await downloadResumePdf(data, filename, { isCompactMode });
     } catch (err) {
       console.error('Failed to download PDF:', err);
       alert('Could not generate PDF. Please try using the Print button to save as PDF.');
@@ -76,7 +76,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111111]">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-white text-[#111111] print:h-auto print:overflow-visible">
       {/* Top Navbar */}
       <TopNavbar
         lastSaved={lastSaved}
@@ -120,10 +120,10 @@ export const App: React.FC = () => {
       </div>
 
       {/* Main Two-Panel Layout */}
-      <main className="flex-1 flex flex-col lg:flex-row h-[calc(100vh-60px)] overflow-hidden print:overflow-visible print:h-auto">
+      <main className="flex-1 min-h-0 flex flex-col lg:flex-row lg:h-[calc(100vh-60px)] lg:overflow-hidden print:overflow-visible print:h-auto">
         {/* Left Panel: Form Input */}
         <section
-          className={`lg:w-[42%] xl:w-[40%] h-full border-r border-[#eeeeee] bg-white flex flex-col print:hidden ${
+          className={`lg:w-[42%] xl:w-[40%] lg:h-full min-h-0 border-r border-[#eeeeee] bg-white flex flex-col print:hidden ${
             mobileTab === 'form' ? 'block' : 'hidden lg:flex'
           }`}
         >
@@ -142,16 +142,15 @@ export const App: React.FC = () => {
 
         {/* Right Panel: Live A4 Preview */}
         <section
-          className={`lg:w-[58%] xl:w-[60%] h-full bg-[#f5f5f5] flex flex-col print:w-full print:flex ${
+          className={`lg:w-[58%] xl:w-[60%] lg:h-full min-h-0 bg-[#f5f5f5] flex flex-col print:w-full print:flex ${
             mobileTab === 'preview' ? 'block' : 'hidden lg:flex'
           }`}
         >
           <PreviewPanel
             data={data}
             resumeRef={resumeRef}
-            onExportPdf={handleExportPdf}
-            onPrint={handlePrint}
-            isExportingPdf={isExportingPdf}
+            isCompactMode={isCompactMode}
+            onToggleCompactMode={() => setIsCompactMode((prev) => !prev)}
           />
         </section>
       </main>

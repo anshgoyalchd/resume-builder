@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { ZoomIn, ZoomOut, Maximize2, Download, Printer } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, CheckCircle2 } from 'lucide-react';
 import { ResumeData } from '../../types/resume';
 import { ResumeDocument } from './ResumeDocument';
 import { OverflowBanner } from './OverflowBanner';
@@ -8,20 +8,17 @@ import { useOverflowDetector } from '../../hooks/useOverflowDetector';
 interface PreviewPanelProps {
   data: ResumeData;
   resumeRef: React.RefObject<HTMLDivElement>;
-  onExportPdf: () => void;
-  onPrint: () => void;
-  isExportingPdf: boolean;
+  isCompactMode: boolean;
+  onToggleCompactMode: () => void;
 }
 
 export const PreviewPanel: React.FC<PreviewPanelProps> = ({
   data,
   resumeRef,
-  onExportPdf,
-  onPrint,
-  isExportingPdf,
+  isCompactMode,
+  onToggleCompactMode,
 }) => {
   const [zoom, setZoom] = useState<number>(0.85);
-  const [isCompactMode, setIsCompactMode] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
@@ -50,25 +47,25 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
   const handleResetZoom = () => setZoom(1.0);
 
   return (
-    <div className="h-full flex flex-col bg-[#f5f5f5] select-none overflow-hidden print:overflow-visible print:bg-transparent">
-      {/* Subtle preview toolbar */}
+    <div className="h-full min-h-0 flex flex-col bg-[#f5f5f5] select-none overflow-hidden print:overflow-visible print:bg-transparent">
+      {/* Compact preview toolbar: zoom controls + 1-page status */}
       <div
         id="preview-header-bar"
-        className="no-print h-[48px] px-5 bg-white/80 backdrop-blur-sm border-b border-gray-200/80 flex items-center justify-between shrink-0"
+        className="no-print h-[40px] px-4 bg-white/90 backdrop-blur-sm border-b border-gray-200/80 flex items-center justify-between shrink-0"
       >
-        <div className="flex items-center gap-1.5 text-gray-700">
+        <div className="flex items-center gap-1 text-gray-700">
           <button
             type="button"
             onClick={handleZoomOut}
-            className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
+            className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
             title="Zoom out"
           >
-            <ZoomOut size={15} />
+            <ZoomOut size={14} />
           </button>
           <button
             type="button"
             onClick={handleResetZoom}
-            className="text-[12px] font-medium px-2 py-0.5 rounded hover:bg-gray-100 text-gray-700 w-12 text-center transition-colors"
+            className="text-[12px] font-medium px-1.5 py-0.5 rounded hover:bg-gray-100 text-gray-700 w-11 text-center transition-colors"
             title="Reset to 100%"
           >
             {Math.round(zoom * 100)}%
@@ -76,59 +73,47 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
           <button
             type="button"
             onClick={handleZoomIn}
-            className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
+            className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-900 transition-colors"
             title="Zoom in"
           >
-            <ZoomIn size={15} />
+            <ZoomIn size={14} />
           </button>
-          <div className="w-[1px] h-4 bg-gray-200 mx-1" />
+          <div className="w-[1px] h-3.5 bg-gray-200 mx-1" />
           <button
             type="button"
             onClick={handleFitToScreen}
-            className="inline-flex items-center gap-1 px-2 py-1 text-[12px] font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors"
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-[12px] font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors"
             title="Fit to canvas width"
           >
-            <Maximize2 size={13} />
+            <Maximize2 size={12} />
             <span>Fit</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onPrint}
-            className="p-1.5 rounded text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
-            title="Print Resume"
-          >
-            <Printer size={15} />
-          </button>
-          <button
-            type="button"
-            onClick={onExportPdf}
-            disabled={isExportingPdf}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors shadow-sm disabled:opacity-60"
-            title="Download PDF"
-          >
-            <Download size={13} />
-            <span>{isExportingPdf ? 'Exporting...' : 'Download PDF'}</span>
-          </button>
-        </div>
+        {!overflowStatus.isOverflowing && (
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-medium text-emerald-700">
+            <CheckCircle2 size={12} className="text-emerald-600 shrink-0" />
+            <span>1 Page · {overflowStatus.overflowPercentage}% filled</span>
+          </div>
+        )}
       </div>
 
-      {/* Overflow Status Banner */}
-      <div className="px-5 pt-3 shrink-0">
-        <OverflowBanner
-          status={overflowStatus}
-          isCompactMode={isCompactMode}
-          onToggleCompactMode={() => setIsCompactMode(!isCompactMode)}
-        />
-      </div>
+      {/* Overflow Warning Banner (only shown when exceeding 1 page) */}
+      {overflowStatus.isOverflowing && (
+        <div className="px-4 pt-2.5 shrink-0">
+          <OverflowBanner
+            status={overflowStatus}
+            isCompactMode={isCompactMode}
+            onToggleCompactMode={onToggleCompactMode}
+          />
+        </div>
+      )}
 
       {/* Canvas workspace with floating A4 document */}
       <div
         ref={containerRef}
         id="resume-preview-wrapper"
-        className="flex-1 overflow-auto p-4 sm:p-8 flex items-start justify-center bg-[#f5f5f5] print:overflow-visible print:bg-transparent print:p-0"
+        className="flex-1 min-h-0 overflow-auto p-4 sm:p-8 flex items-start justify-center bg-[#f5f5f5] print:overflow-visible print:bg-transparent print:p-0"
       >
         <div
           className="relative transition-transform duration-100 ease-out origin-top shrink-0"

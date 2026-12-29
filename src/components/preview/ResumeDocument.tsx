@@ -308,18 +308,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                       <div key={item.id} className="text-[9.5pt]">
                         <div className="flex justify-between items-baseline">
                           <div className="font-bold text-black">
-                            {item.liveUrl ? (
-                              <a
-                                href={item.liveUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-black hover:underline"
-                              >
-                                {item.name}
-                              </a>
-                            ) : (
-                              <span>{item.name}</span>
-                            )}
+                            <span>{item.name}</span>
                             {item.technologies && (
                               <span className="font-normal text-black text-[9pt]">
                                 {' '}| <span className="italic">{item.technologies}</span>

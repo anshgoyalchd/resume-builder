@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Sliders, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, Sliders } from 'lucide-react';
 import { OverflowStatus } from '../../hooks/useOverflowDetector';
 
 interface OverflowBannerProps {
@@ -14,19 +14,7 @@ export const OverflowBanner: React.FC<OverflowBannerProps> = ({
   onToggleCompactMode,
 }) => {
   if (!status.isOverflowing) {
-    return (
-      <div
-        id="overflow-banner-alert"
-        className="no-print bg-emerald-50/90 border border-emerald-200/80 rounded-lg px-3.5 py-2 flex items-center justify-between text-[12px] text-emerald-800 transition-all duration-200"
-      >
-        <div className="flex items-center gap-2">
-          <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
-          <span>
-            <strong>Fits on 1 Page:</strong> Resume fits comfortably inside the A4 single-page boundary ({status.overflowPercentage}% filled).
-          </span>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   return (

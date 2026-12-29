@@ -33,13 +33,7 @@ export const FormPanel: React.FC<FormPanelProps> = ({
   onOpenApiKeyModal,
 }) => {
   return (
-    <div id="form-panel-container" className="h-full overflow-y-auto px-5 py-6 space-y-2">
-      <div className="mb-4">
-        <h1 className="text-[20px] font-semibold text-gray-900 tracking-tight">Resume Content</h1>
-        <p className="text-[13px] text-gray-500 mt-0.5">
-          Fill out your details below. The A4 preview will update in real time.
-        </p>
-      </div>
+    <div id="form-panel-container" className="h-full overflow-y-auto px-5 py-3 space-y-2">
 
       {/* 1. Personal Information */}
       <CollapsibleSection
