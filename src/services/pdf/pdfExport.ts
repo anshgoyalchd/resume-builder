@@ -763,9 +763,10 @@ export async function buildResumePdf(
 
     const listNode = tagger.createContainer('L', tagger.documentNode);
 
-    setStyledFont(pdf, fontRegistry, 'bold');
-    pdf.setFontSize(bodySizePt);
     const bulletChar = '•';
+    const bulletSizePt = bodySizePt * 0.78;
+    setStyledFont(pdf, fontRegistry, 'normal');
+    pdf.setFontSize(bulletSizePt);
     const bulletWidth = pdf.getTextWidth(bulletChar);
     const textX = MARGIN_LEFT_MM + bulletWidth + bulletTextGapMm;
     const textMaxWidth = CONTENT_WIDTH_MM - (bulletWidth + bulletTextGapMm);
@@ -791,10 +792,10 @@ export async function buildResumePdf(
         }
         if (lineIdx === 0) {
           const fontHeightMm = bodySizePt * PT_TO_MM;
-          const baselineY = y + (bodyLineMm - fontHeightMm) / 2 + fontHeightMm * 0.78;
+          const baselineY = y + (bodyLineMm - fontHeightMm) / 2 + fontHeightMm * 0.74;
           tagger.withMarkedContent('Lbl', liNode, () => {
-            setStyledFont(pdf, fontRegistry, 'bold');
-            pdf.setFontSize(bodySizePt);
+            setStyledFont(pdf, fontRegistry, 'normal');
+            pdf.setFontSize(bulletSizePt);
             pdf.setTextColor(0, 0, 0);
             pdf.text(bulletChar, MARGIN_LEFT_MM, baselineY, { baseline: 'alphabetic' });
           });

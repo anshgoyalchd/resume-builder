@@ -310,7 +310,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                               if (!cleanText) return null;
                               return (
                                 <div key={bIdx} className="flex items-start gap-1.5 text-black">
-                                  <span className="shrink-0 font-bold select-none">•</span>
+                                  <span className="shrink-0 select-none text-[0.78em] leading-[1.65em]">•</span>
                                   <span className="flex-1">{cleanText}</span>
                                 </div>
                               );
@@ -374,7 +374,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                               if (!cleanText) return null;
                               return (
                                 <div key={bIdx} className="flex items-start gap-1.5 text-black">
-                                  <span className="shrink-0 font-bold select-none">•</span>
+                                  <span className="shrink-0 select-none text-[0.78em] leading-[1.65em]">•</span>
                                   <span className="flex-1">{cleanText}</span>
                                 </div>
                               );
@@ -421,7 +421,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                               if (!cleanText) return null;
                               return (
                                 <div key={bIdx} className="flex items-start gap-1.5 text-black">
-                                  <span className="shrink-0 font-bold select-none">•</span>
+                                  <span className="shrink-0 select-none text-[0.78em] leading-[1.65em]">•</span>
                                   <span className="flex-1">{cleanText}</span>
                                 </div>
                               );
