@@ -3,13 +3,16 @@ import { ResumeData, EducationItem } from '../../types/resume';
 
 interface ResumeDocumentProps {
   data: ResumeData;
-  isCompactMode?: boolean;
+  fontSize?: number;
   contentRef?: React.RefObject<HTMLDivElement>;
 }
 
-const SectionHeading: React.FC<{ title: string }> = ({ title }) => (
+const SectionHeading: React.FC<{ title: string; headingSizePt: number }> = ({ title, headingSizePt }) => (
   <div className="mb-[2.5px]">
-    <h2 className="text-[11pt] font-bold tracking-wider uppercase font-latex text-black m-0 p-0 pb-[1.5px]">
+    <h2
+      className="font-bold tracking-wider uppercase font-latex text-black m-0 p-0 pb-[1.5px]"
+      style={{ fontSize: `${headingSizePt}pt` }}
+    >
       {title}
     </h2>
     <div className="w-full h-[0.75px] bg-black" />
@@ -17,8 +20,12 @@ const SectionHeading: React.FC<{ title: string }> = ({ title }) => (
 );
 
 export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
-  ({ data, isCompactMode = false, contentRef }, ref) => {
+  ({ data, fontSize = 9.5, contentRef }, ref) => {
     const { personalInfo, education, skills, experience, projects, hackathons, certifications } = data;
+    const secondarySizePt = Math.max(7.5, fontSize - 0.5);
+    const headingSizePt = fontSize + 1.5;
+    const nameSizePt = Math.max(18, Math.min(26, 22 + (fontSize - 9.5) * 1.2));
+    const lineHeight = fontSize <= 9 ? '1.22em' : '1.28em';
 
     const hasData =
       personalInfo.fullName ||
@@ -44,6 +51,9 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
       }
       return `${start} – ${end}`;
     };
+
+    const formatDisplayUrl = (raw: string) =>
+      raw.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '');
 
     // Group consecutive education items by institution + location
     interface GroupedEducation {
@@ -73,13 +83,13 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
       <div
         ref={ref}
         id="resume-a4-document"
-        className={`bg-white text-black font-latex select-text shadow-paper mx-auto box-border transition-all ${
-          isCompactMode ? 'text-[9pt] leading-[1.22em]' : 'text-[9.5pt] leading-[1.28em]'
-        }`}
+        className="bg-white text-black font-latex select-text shadow-paper mx-auto box-border transition-all"
         style={{
           width: '210mm',
           minHeight: '297mm',
           height: '297mm',
+          fontSize: `${fontSize}pt`,
+          lineHeight,
           boxSizing: 'border-box',
           backgroundColor: '#ffffff',
           color: '#000000',
@@ -100,12 +110,15 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
             <div ref={contentRef}>
               {/* ==================== 1. HEADER (NAME + CONTACT INFO) ==================== */}
               <header className="text-center pb-1.5 mb-2.5">
-                <h1 className="text-[22pt] font-bold tracking-tight text-black leading-none uppercase font-latex">
+                <h1
+                  className="font-bold tracking-tight text-black leading-none uppercase font-latex"
+                  style={{ fontSize: `${nameSizePt}pt` }}
+                >
                   {personalInfo.fullName || 'YOUR NAME'}
                 </h1>
 
                 {/* Compact single-line contact information */}
-                <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[9.5pt] text-black mt-1.5 font-latex">
+                <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-black mt-1.5 font-latex">
                   {personalInfo.phone && (
                     <a href={`tel:${personalInfo.phone.replace(/\s+/g, '')}`} className="text-black hover:underline">
                       {personalInfo.phone}
@@ -130,7 +143,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                       rel="noreferrer"
                       className="text-black hover:underline"
                     >
-                      LinkedIn
+                      {formatDisplayUrl(personalInfo.linkedin)}
                     </a>
                   )}
 
@@ -142,7 +155,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                       rel="noreferrer"
                       className="text-black hover:underline"
                     >
-                      GitHub
+                      {formatDisplayUrl(personalInfo.github)}
                     </a>
                   )}
 
@@ -156,7 +169,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                       rel="noreferrer"
                       className="text-black hover:underline"
                     >
-                      Portfolio
+                      {formatDisplayUrl(personalInfo.portfolio)}
                     </a>
                   )}
                 </div>
@@ -165,17 +178,17 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
               {/* ==================== 2. EDUCATION ==================== */}
               {education.length > 0 && (
                 <section className="mb-[5px]">
-                  <SectionHeading title="Education" />
+                  <SectionHeading title="Education" headingSizePt={headingSizePt} />
 
                   <div className="space-y-[4px]">
                     {groupedEducation.map((group, gIdx) => (
-                      <div key={gIdx} className="text-[9.5pt]">
+                      <div key={gIdx}>
                         <div className="flex justify-between items-baseline">
                           <span className="font-bold text-black">{group.institution}</span>
                           <span className="text-black text-right whitespace-nowrap">{group.location}</span>
                         </div>
                         {group.items.map((item) => (
-                          <div key={item.id} className="flex justify-between items-baseline text-[9.5pt]">
+                          <div key={item.id} className="flex justify-between items-baseline">
                             <span className="text-black">
                               {item.degree}
                               {item.score && (
@@ -201,9 +214,9 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                 skills.tools ||
                 (skills.customCategories && skills.customCategories.length > 0)) && (
                 <section className="mb-[5px]">
-                  <SectionHeading title="Technical Skills" />
+                  <SectionHeading title="Technical Skills" headingSizePt={headingSizePt} />
 
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-[1.5px] text-[9.5pt]">
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-[1.5px]">
                     {skills.languages && (
                       <div>
                         <span className="font-bold">Languages:</span>{' '}
@@ -248,11 +261,11 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
               {/* ==================== 4. EXPERIENCE ==================== */}
               {experience.length > 0 && (
                 <section className="mb-[5px]">
-                  <SectionHeading title="Experience" />
+                  <SectionHeading title="Experience" headingSizePt={headingSizePt} />
 
                   <div className="space-y-[3.5px]">
                     {experience.map((item) => (
-                      <div key={item.id} className="text-[9.5pt]">
+                      <div key={item.id}>
                         {/* Single line: Role & Company on left, Location & Dates on right */}
                         <div className="flex justify-between items-baseline">
                           <div>
@@ -301,22 +314,22 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
               {/* ==================== 5. PROJECTS ==================== */}
               {projects.length > 0 && (
                 <section className="mb-[5px]">
-                  <SectionHeading title="Projects" />
+                  <SectionHeading title="Projects" headingSizePt={headingSizePt} />
 
                   <div className="space-y-[3.5px]">
                     {projects.map((item) => (
-                      <div key={item.id} className="text-[9.5pt]">
+                      <div key={item.id}>
                         <div className="flex justify-between items-baseline">
                           <div className="font-bold text-black">
                             <span>{item.name}</span>
                             {item.technologies && (
-                              <span className="font-normal text-black text-[9pt]">
+                              <span className="font-normal text-black" style={{ fontSize: `${secondarySizePt}pt` }}>
                                 {' '}| <span className="italic">{item.technologies}</span>
                               </span>
                             )}
                           </div>
 
-                          <div className="text-right text-[9pt] space-x-1.5 shrink-0">
+                          <div className="text-right space-x-1.5 shrink-0" style={{ fontSize: `${secondarySizePt}pt` }}>
                             {item.liveUrl && (
                               <a
                                 href={item.liveUrl}
@@ -365,11 +378,11 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
               {/* ==================== 6. HACKATHONS & COMPETITIONS ==================== */}
               {hackathons.length > 0 && (
                 <section className="mb-[5px]">
-                  <SectionHeading title="Hackathons & Competitions" />
+                  <SectionHeading title="Hackathons & Competitions" headingSizePt={headingSizePt} />
 
                   <div className="space-y-[3.5px]">
                     {hackathons.map((item) => (
-                      <div key={item.id} className="text-[9.5pt]">
+                      <div key={item.id}>
                         <div className="flex justify-between items-baseline">
                           <div>
                             <span className="font-bold text-black">
@@ -412,9 +425,9 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
               {/* ==================== 7. CERTIFICATIONS ==================== */}
               {certifications.length > 0 && (
                 <section className="mb-[4px]">
-                  <SectionHeading title="Certifications" />
+                  <SectionHeading title="Certifications" headingSizePt={headingSizePt} />
 
-                  <div className="space-y-[2px] text-[9.5pt]">
+                  <div className="space-y-[2px]">
                     {certifications.map((item) => (
                       <div key={item.id} className="flex justify-between items-baseline">
                         <div className="text-black">

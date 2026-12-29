@@ -10,6 +10,8 @@ export interface FontBuffers {
 
 export interface ResumePdfOptions {
   isCompactMode?: boolean;
+  /** Base body font size in pt (default: 9.5, or 9.0 when isCompactMode is true). */
+  fontSizePt?: number;
   /** Optional pre-loaded base64 TTF font data (useful for testing/SSR). */
   fontData?: FontBuffers;
 }
@@ -23,7 +25,53 @@ interface TextRun {
   url?: string;
 }
 
-const FONT_FAMILY = 'CMUSerif';
+interface FontDefinition {
+  key: keyof FontBuffers;
+  file: string;
+  style: FontStyle;
+  postScriptName: string;
+  /** PDF FontDescriptor /Flags bitfield (ISO 32000-1 Table 123). */
+  flags: number;
+  italicAngle: number;
+}
+
+const FONT_DEFS: FontDefinition[] = [
+  {
+    key: 'regular',
+    file: 'cmunrm.ttf',
+    style: 'normal',
+    postScriptName: 'CMUSerif-Roman',
+    flags: 34, // Serif (2) | Nonsymbolic (32)
+    italicAngle: 0,
+  },
+  {
+    key: 'bold',
+    file: 'cmunbx.ttf',
+    style: 'bold',
+    postScriptName: 'CMUSerif-Bold',
+    flags: 262178, // Serif (2) | Nonsymbolic (32) | ForceBold (262144)
+    italicAngle: 0,
+  },
+  {
+    key: 'italic',
+    file: 'cmunti.ttf',
+    style: 'italic',
+    postScriptName: 'CMUSerif-Italic',
+    flags: 98, // Serif (2) | Nonsymbolic (32) | Italic (64)
+    italicAngle: -14,
+  },
+  {
+    key: 'bolditalic',
+    file: 'cmunbi.ttf',
+    style: 'bolditalic',
+    postScriptName: 'CMUSerif-BoldItalic',
+    flags: 262242, // Serif (2) | Nonsymbolic (32) | Italic (64) | ForceBold (262144)
+    italicAngle: -14,
+  },
+];
+
+type FontRegistry = Record<FontStyle, { family: string; style: FontStyle }>;
+
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
 
@@ -37,13 +85,6 @@ const PAGE_BOTTOM_MM = PAGE_HEIGHT_MM - MARGIN_BOTTOM_MM; // 289mm
 
 const PT_TO_MM = 25.4 / 72; // 0.352777...
 const PX_TO_MM = 25.4 / 96; // 0.264583...
-
-const FONT_FILES: { key: keyof FontBuffers; file: string; style: FontStyle }[] = [
-  { key: 'regular', file: 'cmunrm.ttf', style: 'normal' },
-  { key: 'bold', file: 'cmunbx.ttf', style: 'bold' },
-  { key: 'italic', file: 'cmunti.ttf', style: 'italic' },
-  { key: 'bolditalic', file: 'cmunbi.ttf', style: 'bolditalic' },
-];
 
 let cachedFontsPromise: Promise<FontBuffers | null> | null = null;
 
@@ -69,7 +110,7 @@ async function loadBrowserFonts(): Promise<FontBuffers | null> {
         const metaEnv = (import.meta as { env?: { BASE_URL?: string } }).env;
         const baseUrl = (metaEnv?.BASE_URL || '/').replace(/\/$/, '');
         const loaded = await Promise.all(
-          FONT_FILES.map(async ({ key, file }) => {
+          FONT_DEFS.map(async ({ key, file }) => {
             const response = await fetch(`${baseUrl}/fonts/${file}`);
             if (!response.ok) {
               throw new Error(`Failed to fetch font ${file}: ${response.status}`);
@@ -89,18 +130,249 @@ async function loadBrowserFonts(): Promise<FontBuffers | null> {
   return cachedFontsPromise;
 }
 
-function registerFonts(pdf: jsPDF, fontData: FontBuffers | null): string {
+/**
+ * Registers each CMU Serif face under its distinct PostScript name and enforces
+ * accurate PDF FontDescriptor flags and italicAngle.
+ */
+function registerFonts(pdf: jsPDF, fontData: FontBuffers | null): FontRegistry {
   if (!fontData) {
-    return 'times';
+    return {
+      normal: { family: 'times', style: 'normal' },
+      bold: { family: 'times', style: 'bold' },
+      italic: { family: 'times', style: 'italic' },
+      bolditalic: { family: 'times', style: 'bolditalic' },
+    };
   }
 
-  for (const { key, file, style } of FONT_FILES) {
-    const base64 = fontData[key];
-    if (!base64) continue;
-    pdf.addFileToVFS(file, base64);
-    pdf.addFont(file, FONT_FAMILY, style);
+  const registry = {} as FontRegistry;
+  const internalAny = pdf.internal as unknown as {
+    getFont?: (family?: string, style?: string) => {
+      metadata?: { flags?: number; italicAngle?: number };
+    };
+  };
+
+  for (const def of FONT_DEFS) {
+    const base64 = fontData[def.key];
+    if (!base64) {
+      registry[def.style] = { family: 'times', style: def.style };
+      continue;
+    }
+
+    pdf.addFileToVFS(def.file, base64);
+    pdf.addFont(def.file, def.postScriptName, 'normal');
+
+    // Enforce accurate FontDescriptor flags & italic angle for interoperability
+    const fontObj = internalAny.getFont?.(def.postScriptName, 'normal');
+    if (fontObj && fontObj.metadata) {
+      fontObj.metadata.flags = def.flags;
+      if (def.italicAngle !== 0 && !fontObj.metadata.italicAngle) {
+        fontObj.metadata.italicAngle = def.italicAngle;
+      }
+    }
+
+    registry[def.style] = { family: def.postScriptName, style: 'normal' };
   }
-  return FONT_FAMILY;
+
+  return registry;
+}
+
+function setStyledFont(pdf: jsPDF, registry: FontRegistry, style: FontStyle): void {
+  const entry = registry[style];
+  pdf.setFont(entry.family, entry.style);
+}
+
+/**
+ * Minimal PDF/UA-style structure tree builder wired into jsPDF internal events.
+ * Emits /MarkInfo, /Lang, /ViewerPreferences, /StructTreeRoot, /ParentTree,
+ * /StructParents, /Tabs /S, and flat leaf marked-content sequences (BDC/EMC).
+ */
+interface StructNode {
+  role: string;
+  parent: StructNode | null;
+  children: StructNode[];
+  pageNumber?: number;
+  mcid?: number;
+  altText?: string;
+  objId?: number;
+}
+
+/**
+ * Clean tagged PDF helper using jsPDF's deferred object allocation so every
+ * indirect object body (`n 0 obj ... endobj`) is valid ISO 32000-1 PDF syntax.
+ */
+class TaggedPdfWriter {
+  private readonly pdf: jsPDF;
+  private readonly root: StructNode;
+  private readonly allNodes: StructNode[] = [];
+  private readonly mcidsByPage = new Map<number, StructNode[]>();
+  private readonly pageObjIds = new Map<number, number>();
+  private structTreeRootObjId = 0;
+  private readonly language: string;
+
+  constructor(pdf: jsPDF, language: string = 'en') {
+    this.pdf = pdf;
+    this.language = language;
+    this.root = { role: 'Document', parent: null, children: [] };
+    this.allNodes.push(this.root);
+    this.installHooks();
+  }
+
+  get documentNode(): StructNode {
+    return this.root;
+  }
+
+  createContainer(role: string, parent: StructNode = this.root): StructNode {
+    const node: StructNode = { role, parent, children: [] };
+    parent.children.push(node);
+    this.allNodes.push(node);
+    return node;
+  }
+
+  withMarkedContent(
+    role: string,
+    parent: StructNode,
+    drawFn: () => void,
+    altText?: string
+  ): StructNode {
+    const internalAny = this.pdf.internal as unknown as {
+      getCurrentPageInfo: () => { pageNumber: number };
+      out: (line: string) => void;
+    };
+    const pageNumber = internalAny.getCurrentPageInfo().pageNumber;
+    const pageList = this.mcidsByPage.get(pageNumber) ?? [];
+    const mcid = pageList.length;
+
+    const node: StructNode = {
+      role,
+      parent,
+      children: [],
+      pageNumber,
+      mcid,
+      altText,
+    };
+    parent.children.push(node);
+    this.allNodes.push(node);
+    pageList.push(node);
+    this.mcidsByPage.set(pageNumber, pageList);
+
+    internalAny.out(`/${role} <</MCID ${mcid}>> BDC`);
+    try {
+      drawFn();
+    } finally {
+      internalAny.out('EMC');
+    }
+
+    return node;
+  }
+
+  private escapePdfString(value: string): string {
+    return value
+      .replace(/\\/g, '\\\\')
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)')
+      .replace(/\r?\n/g, ' ');
+  }
+
+  private installHooks(): void {
+    const internalAny = this.pdf.internal as unknown as {
+      events: {
+        subscribe: (event: string, cb: (arg?: unknown) => void) => void;
+      };
+      newObjectDeferred: () => number;
+      newObjectDeferredBegin: (oid: number, doOutput?: boolean) => void;
+      out: (line: string) => void;
+    };
+
+    internalAny.events.subscribe('putPage', (payload?: unknown) => {
+      const info = payload as { objId?: number; pageNumber?: number } | undefined;
+      if (!info?.objId || !info?.pageNumber) return;
+      this.pageObjIds.set(info.pageNumber, info.objId);
+      internalAny.out(`/StructParents ${info.pageNumber - 1}`);
+      internalAny.out('/Tabs /S');
+    });
+
+    internalAny.events.subscribe('putAdditionalObjects', () => {
+      // 1. Reserve deferred object IDs so forward/parent references are exact
+      for (const node of this.allNodes) {
+        node.objId = internalAny.newObjectDeferred();
+      }
+      const parentTreeObjId = internalAny.newObjectDeferred();
+      this.structTreeRootObjId = internalAny.newObjectDeferred();
+
+      // 2. Write every StructElem object (including root /Document)
+      for (const node of this.allNodes) {
+        if (!node.objId) continue;
+        internalAny.newObjectDeferredBegin(node.objId, true);
+        internalAny.out('<<');
+        internalAny.out('/Type /StructElem');
+        internalAny.out(`/S /${node.role}`);
+        const parentObjId = node.parent?.objId ?? this.structTreeRootObjId;
+        internalAny.out(`/P ${parentObjId} 0 R`);
+
+        if (typeof node.pageNumber === 'number') {
+          const pgObjId = this.pageObjIds.get(node.pageNumber);
+          if (pgObjId) {
+            internalAny.out(`/Pg ${pgObjId} 0 R`);
+          }
+        }
+
+        if (node.altText) {
+          internalAny.out(`/Alt (${this.escapePdfString(node.altText)})`);
+        }
+
+        if (node.children.length > 0) {
+          const kidRefs = node.children
+            .filter((c) => c.objId)
+            .map((c) => `${c.objId} 0 R`)
+            .join(' ');
+          internalAny.out(`/K [${kidRefs}]`);
+        } else if (typeof node.mcid === 'number') {
+          internalAny.out(`/K ${node.mcid}`);
+        }
+
+        internalAny.out('>>');
+        internalAny.out('endobj');
+      }
+
+      // 3. Write /ParentTree mapping each page's StructParents index -> MCID struct elems
+      const sortedPages = Array.from(this.mcidsByPage.keys()).sort((a, b) => a - b);
+      internalAny.newObjectDeferredBegin(parentTreeObjId, true);
+      internalAny.out('<<');
+      internalAny.out('/Nums [');
+      for (const pageNum of sortedPages) {
+        const list = this.mcidsByPage.get(pageNum) ?? [];
+        const refs = list
+          .filter((n) => n.objId)
+          .map((n) => `${n.objId} 0 R`)
+          .join(' ');
+        internalAny.out(`${pageNum - 1} [${refs}]`);
+      }
+      internalAny.out(']');
+      internalAny.out('>>');
+      internalAny.out('endobj');
+
+      // 4. Write /StructTreeRoot
+      internalAny.newObjectDeferredBegin(this.structTreeRootObjId, true);
+      internalAny.out('<<');
+      internalAny.out('/Type /StructTreeRoot');
+      if (this.root.objId) {
+        internalAny.out(`/K [${this.root.objId} 0 R]`);
+      }
+      internalAny.out(`/ParentTree ${parentTreeObjId} 0 R`);
+      internalAny.out(`/ParentTreeNextKey ${sortedPages.length}`);
+      internalAny.out('>>');
+      internalAny.out('endobj');
+    });
+
+    internalAny.events.subscribe('putCatalog', () => {
+      internalAny.out(`/Lang (${this.escapePdfString(this.language)})`);
+      internalAny.out('/MarkInfo <</Marked true>>');
+      internalAny.out('/ViewerPreferences <</DisplayDocTitle true>>');
+      if (this.structTreeRootObjId) {
+        internalAny.out(`/StructTreeRoot ${this.structTreeRootObjId} 0 R`);
+      }
+    });
+  }
 }
 
 function normalizeUrl(raw?: string): string {
@@ -109,6 +381,14 @@ function normalizeUrl(raw?: string): string {
   if (!trimmed) return '';
   if (/^(https?:|mailto:|tel:)/i.test(trimmed)) return trimmed;
   return `https://${trimmed}`;
+}
+
+function formatDisplayUrl(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '');
 }
 
 function formatDates(start: string, end: string, current: boolean): string {
@@ -174,7 +454,7 @@ type WrappedLine = WrappedSegment[];
  */
 function wrapRichRuns(
   pdf: jsPDF,
-  fontName: string,
+  registry: FontRegistry,
   runs: TextRun[],
   defaultSizePt: number,
   maxWidth: number
@@ -184,7 +464,6 @@ function wrapRichRuns(
   let currentWidth = 0;
 
   const pushNewLine = () => {
-    // Trim trailing whitespace from last segment on line
     while (currentLine.length > 0) {
       const last = currentLine[currentLine.length - 1];
       if (!last.text.trim()) {
@@ -192,7 +471,7 @@ function wrapRichRuns(
       } else {
         const trimmed = last.text.replace(/\s+$/, '');
         if (trimmed !== last.text) {
-          pdf.setFont(fontName, last.style);
+          setStyledFont(pdf, registry, last.style);
           pdf.setFontSize(last.sizePt);
           last.text = trimmed;
           last.width = pdf.getTextWidth(trimmed);
@@ -210,16 +489,14 @@ function wrapRichRuns(
   for (const run of runs) {
     if (!run.text) continue;
     const sizePt = run.sizePt ?? defaultSizePt;
-    pdf.setFont(fontName, run.style);
+    setStyledFont(pdf, registry, run.style);
     pdf.setFontSize(sizePt);
 
-    // Split into alternating whitespace / non-whitespace tokens
     const tokens = run.text.split(/(\s+)/);
     for (const token of tokens) {
       if (!token) continue;
       const isSpace = /^\s+$/.test(token);
 
-      // Skip leading whitespace at the start of a wrapped line
       if (isSpace && currentLine.length === 0) {
         continue;
       }
@@ -230,7 +507,6 @@ function wrapRichRuns(
         if (currentLine.length > 0) {
           pushNewLine();
         }
-        // If a single token is wider than maxWidth, break it across lines
         if (tokenWidth > maxWidth) {
           let chunk = '';
           let chunkWidth = 0;
@@ -290,11 +566,15 @@ function measureLineWidth(line: WrappedLine): number {
 
 /**
  * Draws a wrapped line starting at (x, yTop) where yTop is the top of the line box.
- * Also adds clickable PDF link annotations for segments that carry a `url`.
+ * Coalesces adjacent matching segments, emits tagged marked content (`role` / `Link`),
+ * and adds contiguous clickable PDF link annotations.
  */
 function drawRichLine(
   pdf: jsPDF,
-  fontName: string,
+  registry: FontRegistry,
+  tagger: TaggedPdfWriter,
+  parentNode: StructNode,
+  role: string,
   line: WrappedLine,
   x: number,
   yTop: number,
@@ -303,11 +583,9 @@ function drawRichLine(
 ): void {
   const maxSizePt = line.reduce((m, s) => Math.max(m, s.sizePt), defaultSizePt);
   const fontHeightMm = maxSizePt * PT_TO_MM;
-  // Vertically center glyphs inside line box; baseline sits ~0.78em below glyph top
   const baselineY = yTop + (lineHeightMm - fontHeightMm) / 2 + fontHeightMm * 0.78;
 
   // Coalesce adjacent segments with identical style, font size, and URL
-  // so text streams and PDF link annotations remain clean and contiguous.
   const merged: WrappedSegment[] = [];
   for (const seg of line) {
     if (!seg.text) continue;
@@ -325,54 +603,60 @@ function drawRichLine(
     }
   }
 
+  // Group contiguous segments that share the same link URL so each link has one tag + annotation
+  const groups: { url?: string; segments: WrappedSegment[]; startX: number; totalWidth: number; maxSizePt: number }[] = [];
   let cursorX = x;
-  let activeLink: { url: string; startX: number; endX: number; maxSizePt: number } | null = null;
-
-  const flushLink = () => {
-    if (!activeLink) return;
-    const linkHeight = activeLink.maxSizePt * PT_TO_MM + 0.35;
-    const linkTop = yTop + Math.max(0, (lineHeightMm - activeLink.maxSizePt * PT_TO_MM) / 2) - 0.15;
-    pdf.link(
-      activeLink.startX,
-      linkTop,
-      activeLink.endX - activeLink.startX,
-      linkHeight,
-      { url: activeLink.url }
-    );
-    activeLink = null;
-  };
-
   for (const seg of merged) {
-    pdf.setFont(fontName, seg.style);
-    pdf.setFontSize(seg.sizePt);
-    pdf.setTextColor(0, 0, 0);
-    pdf.text(seg.text, cursorX, baselineY, { baseline: 'alphabetic' });
-
-    if (seg.url) {
-      if (activeLink && activeLink.url === seg.url) {
-        activeLink.endX = cursorX + seg.width;
-        activeLink.maxSizePt = Math.max(activeLink.maxSizePt, seg.sizePt);
-      } else {
-        flushLink();
-        activeLink = {
-          url: seg.url,
-          startX: cursorX,
-          endX: cursorX + seg.width,
-          maxSizePt: seg.sizePt,
-        };
-      }
+    const prevGroup = groups[groups.length - 1];
+    if (prevGroup && seg.url && prevGroup.url === seg.url) {
+      prevGroup.segments.push(seg);
+      prevGroup.totalWidth += seg.width;
+      prevGroup.maxSizePt = Math.max(prevGroup.maxSizePt, seg.sizePt);
+    } else if (prevGroup && !seg.url && !prevGroup.url) {
+      prevGroup.segments.push(seg);
+      prevGroup.totalWidth += seg.width;
+      prevGroup.maxSizePt = Math.max(prevGroup.maxSizePt, seg.sizePt);
     } else {
-      flushLink();
+      groups.push({
+        url: seg.url,
+        segments: [seg],
+        startX: cursorX,
+        totalWidth: seg.width,
+        maxSizePt: seg.sizePt,
+      });
     }
-
     cursorX += seg.width;
   }
 
-  flushLink();
+  for (const group of groups) {
+    const drawGroup = () => {
+      let gx = group.startX;
+      for (const seg of group.segments) {
+        setStyledFont(pdf, registry, seg.style);
+        pdf.setFontSize(seg.sizePt);
+        pdf.setTextColor(0, 0, 0);
+        pdf.text(seg.text, gx, baselineY, { baseline: 'alphabetic' });
+        gx += seg.width;
+      }
+    };
+
+    if (group.url) {
+      const linkText = group.segments.map((s) => s.text).join('');
+      tagger.withMarkedContent('Link', parentNode, drawGroup, linkText);
+      // Tight hitbox strictly around the actual glyph cap-height to descender
+      const linkFontMm = group.maxSizePt * PT_TO_MM;
+      const linkTop = baselineY - linkFontMm * 0.72;
+      const linkHeight = linkFontMm * 0.92;
+      pdf.link(group.startX, linkTop, group.totalWidth, linkHeight, { url: group.url });
+    } else {
+      tagger.withMarkedContent(role, parentNode, drawGroup);
+    }
+  }
 }
 
 /**
- * Generates a genuine, native text-based A4 PDF with embedded Computer Modern Serif fonts,
+ * Generates a genuine, native text-based, tagged A4 PDF with embedded Computer Modern Serif
+ * fonts (distinct PostScript names and descriptor flags), document metadata & language,
  * selectable/searchable text in ATS reading order, and clickable hyperlinks.
  */
 export async function buildResumePdf(
@@ -390,18 +674,33 @@ export async function buildResumePdf(
     putOnlyUsedFonts: true,
   });
 
-  const fontName = registerFonts(pdf, fontData);
+  const { personalInfo, education, skills, experience, projects, hackathons, certifications } = data;
+  const fullName = (personalInfo.fullName || 'Resume').trim();
+
+  // Set standard PDF Document Information metadata
+  pdf.setProperties({
+    title: `${fullName} - Resume`,
+    subject: 'Resume / Curriculum Vitae',
+    author: fullName,
+    keywords: 'resume, cv, ats',
+    creator: 'Resume Builder',
+  });
+
+  // Register distinct PostScript font names & accurate FontDescriptor flags
+  const fontRegistry = registerFonts(pdf, fontData);
+  const tagger = new TaggedPdfWriter(pdf, 'en');
+
   pdf.setTextColor(0, 0, 0);
   pdf.setDrawColor(0, 0, 0);
 
   // Typography metrics matching ResumeDocument.tsx
-  const bodySizePt = isCompactMode ? 9.0 : 9.5;
-  const lineHeightFactor = isCompactMode ? 1.22 : 1.28;
+  const bodySizePt = options.fontSizePt ?? (isCompactMode ? 9.0 : 9.5);
+  const lineHeightFactor = bodySizePt <= 9 ? 1.22 : 1.28;
   const bodyLineMm = bodySizePt * PT_TO_MM * lineHeightFactor;
 
-  const secondarySizePt = 9.0;
-  const sectionSizePt = 11.0;
-  const nameSizePt = 22.0;
+  const secondarySizePt = Math.max(7.5, bodySizePt - 0.5);
+  const sectionSizePt = bodySizePt + 1.5;
+  const nameSizePt = Math.max(18, Math.min(26, 22 + (bodySizePt - 9.5) * 1.2));
 
   // Spacing tokens converted from Tailwind/px values in ResumeDocument.tsx
   const sectionGapMm = 5 * PX_TO_MM; // mb-[5px]
@@ -426,16 +725,18 @@ export async function buildResumePdf(
 
   const drawSectionHeading = (title: string, minFollowingMm: number = bodyLineMm * 2) => {
     const headingTextMm = sectionSizePt * PT_TO_MM;
-    const headingBlockMm = headingTextMm + 0.55 + 0.2 + 1.1; // text + pb + rule + mb
+    const headingBlockMm = headingTextMm + 0.55 + 0.2 + 1.1;
     ensureSpace(headingBlockMm + minFollowingMm);
 
     const upper = title.toUpperCase();
-    pdf.setFont(fontName, 'bold');
-    pdf.setFontSize(sectionSizePt);
-    pdf.setTextColor(0, 0, 0);
-    pdf.text(upper, MARGIN_LEFT_MM, y + headingTextMm * 0.78, {
-      baseline: 'alphabetic',
-      charSpace: 0.12,
+    tagger.withMarkedContent('H2', tagger.documentNode, () => {
+      setStyledFont(pdf, fontRegistry, 'bold');
+      pdf.setFontSize(sectionSizePt);
+      pdf.setTextColor(0, 0, 0);
+      pdf.text(upper, MARGIN_LEFT_MM, y + headingTextMm * 0.78, {
+        baseline: 'alphabetic',
+        charSpace: 0.12,
+      });
     });
 
     const ruleY = y + headingTextMm * 0.78 + 1.15;
@@ -450,7 +751,9 @@ export async function buildResumePdf(
     const cleaned = bullets.map(cleanBulletText).filter(Boolean);
     if (cleaned.length === 0) return;
 
-    pdf.setFont(fontName, 'bold');
+    const listNode = tagger.createContainer('L', tagger.documentNode);
+
+    setStyledFont(pdf, fontRegistry, 'bold');
     pdf.setFontSize(bodySizePt);
     const bulletChar = '•';
     const bulletWidth = pdf.getTextWidth(bulletChar);
@@ -462,15 +765,15 @@ export async function buildResumePdf(
     cleaned.forEach((text, idx) => {
       const wrapped = wrapRichRuns(
         pdf,
-        fontName,
+        fontRegistry,
         [{ text, style: 'normal', sizePt: bodySizePt }],
         bodySizePt,
         textMaxWidth
       );
       if (wrapped.length === 0) return;
 
-      // Prevent orphaned first line of a bullet when near bottom
       ensureSpace(bodyLineMm * Math.min(2, wrapped.length));
+      const liNode = tagger.createContainer('LI', listNode);
 
       wrapped.forEach((line, lineIdx) => {
         if (lineIdx > 0) {
@@ -479,12 +782,14 @@ export async function buildResumePdf(
         if (lineIdx === 0) {
           const fontHeightMm = bodySizePt * PT_TO_MM;
           const baselineY = y + (bodyLineMm - fontHeightMm) / 2 + fontHeightMm * 0.78;
-          pdf.setFont(fontName, 'bold');
-          pdf.setFontSize(bodySizePt);
-          pdf.setTextColor(0, 0, 0);
-          pdf.text(bulletChar, MARGIN_LEFT_MM, baselineY, { baseline: 'alphabetic' });
+          tagger.withMarkedContent('Lbl', liNode, () => {
+            setStyledFont(pdf, fontRegistry, 'bold');
+            pdf.setFontSize(bodySizePt);
+            pdf.setTextColor(0, 0, 0);
+            pdf.text(bulletChar, MARGIN_LEFT_MM, baselineY, { baseline: 'alphabetic' });
+          });
         }
-        drawRichLine(pdf, fontName, line, textX, y, bodySizePt, bodyLineMm);
+        drawRichLine(pdf, fontRegistry, tagger, liNode, 'LBody', line, textX, y, bodySizePt, bodyLineMm);
         y += bodyLineMm;
       });
 
@@ -502,12 +807,11 @@ export async function buildResumePdf(
   ) => {
     const rowLineMm = Math.max(rowSizePt, rightSizePt) * PT_TO_MM * lineHeightFactor;
 
-    // Measure right side as a single non-wrapping block
     const rightSegs: WrappedSegment[] = rightRuns
       .filter((r) => Boolean(r.text))
       .map((r) => {
         const s = r.sizePt ?? rightSizePt;
-        pdf.setFont(fontName, r.style);
+        setStyledFont(pdf, fontRegistry, r.style);
         pdf.setFontSize(s);
         return {
           text: r.text,
@@ -521,41 +825,42 @@ export async function buildResumePdf(
 
     const minGapMm = rightWidth > 0 ? 4.2 : 0;
     const leftMaxWidth = Math.max(30, CONTENT_WIDTH_MM - rightWidth - minGapMm);
-    const leftLines = wrapRichRuns(pdf, fontName, leftRuns, rowSizePt, leftMaxWidth);
+    const leftLines = wrapRichRuns(pdf, fontRegistry, leftRuns, rowSizePt, leftMaxWidth);
 
     const totalLines = Math.max(1, leftLines.length);
     ensureSpace(totalLines * rowLineMm);
 
+    const rowNode = tagger.createContainer('P', tagger.documentNode);
+
     leftLines.forEach((line, idx) => {
-      drawRichLine(pdf, fontName, line, MARGIN_LEFT_MM, y, rowSizePt, rowLineMm);
+      drawRichLine(pdf, fontRegistry, tagger, rowNode, 'Span', line, MARGIN_LEFT_MM, y, rowSizePt, rowLineMm);
       if (idx === 0 && rightSegs.length > 0) {
         const rightX = MARGIN_LEFT_MM + CONTENT_WIDTH_MM - rightWidth;
-        drawRichLine(pdf, fontName, rightSegs, rightX, y, rightSizePt, rowLineMm);
+        drawRichLine(pdf, fontRegistry, tagger, rowNode, 'Span', rightSegs, rightX, y, rightSizePt, rowLineMm);
       }
       y += rowLineMm;
     });
 
     if (leftLines.length === 0 && rightSegs.length > 0) {
       const rightX = MARGIN_LEFT_MM + CONTENT_WIDTH_MM - rightWidth;
-      drawRichLine(pdf, fontName, rightSegs, rightX, y, rightSizePt, rowLineMm);
+      drawRichLine(pdf, fontRegistry, tagger, rowNode, 'Span', rightSegs, rightX, y, rightSizePt, rowLineMm);
       y += rowLineMm;
     }
   };
 
-  const { personalInfo, education, skills, experience, projects, hackathons, certifications } = data;
-
   // ==================== 1. HEADER (NAME + CONTACT INFO) ====================
   const nameText = (personalInfo.fullName || 'YOUR NAME').toUpperCase();
   const nameHeightMm = nameSizePt * PT_TO_MM;
-  pdf.setFont(fontName, 'bold');
-  pdf.setFontSize(nameSizePt);
-  pdf.text(nameText, PAGE_WIDTH_MM / 2, y + nameHeightMm * 0.78, {
-    align: 'center',
-    baseline: 'alphabetic',
+  tagger.withMarkedContent('H1', tagger.documentNode, () => {
+    setStyledFont(pdf, fontRegistry, 'bold');
+    pdf.setFontSize(nameSizePt);
+    pdf.text(nameText, PAGE_WIDTH_MM / 2, y + nameHeightMm * 0.78, {
+      align: 'center',
+      baseline: 'alphabetic',
+    });
   });
-  y += nameHeightMm * 0.92 + 1.5;
+  y += nameHeightMm * 0.92 + 2.2;
 
-  // Contact line items (matching ResumeDocument.tsx separator logic)
   const contactItems: { text: string; url?: string }[] = [];
   if (personalInfo.phone) {
     contactItems.push({
@@ -571,32 +876,31 @@ export async function buildResumePdf(
   }
   if (personalInfo.linkedin) {
     contactItems.push({
-      text: 'LinkedIn',
+      text: formatDisplayUrl(personalInfo.linkedin),
       url: normalizeUrl(personalInfo.linkedin),
     });
   }
   if (personalInfo.github) {
     contactItems.push({
-      text: 'GitHub',
+      text: formatDisplayUrl(personalInfo.github),
       url: normalizeUrl(personalInfo.github),
     });
   }
   if (personalInfo.portfolio) {
     contactItems.push({
-      text: 'Portfolio',
+      text: formatDisplayUrl(personalInfo.portfolio),
       url: normalizeUrl(personalInfo.portfolio),
     });
   }
 
   if (contactItems.length > 0) {
-    const contactSizePt = 9.5;
+    const contactSizePt = bodySizePt;
     const contactLineMm = contactSizePt * PT_TO_MM * 1.25;
     const sepText = '  |  ';
 
-    pdf.setFont(fontName, 'normal');
+    setStyledFont(pdf, fontRegistry, 'normal');
     pdf.setFontSize(contactSizePt);
 
-    // Build centered lines manually so every item stays intact with its hyperlink
     const contactLines: { text: string; url?: string; width: number }[][] = [[]];
     let currentLineW = 0;
 
@@ -619,6 +923,7 @@ export async function buildResumePdf(
       }
     });
 
+    const contactNode = tagger.createContainer('P', tagger.documentNode);
     for (const line of contactLines) {
       const lineW = line.reduce((s, item) => s + item.width, 0);
       const startX = (PAGE_WIDTH_MM - lineW) / 2;
@@ -629,12 +934,12 @@ export async function buildResumePdf(
         url: item.url,
         width: item.width,
       }));
-      drawRichLine(pdf, fontName, segs, startX, y, contactSizePt, contactLineMm);
+      drawRichLine(pdf, fontRegistry, tagger, contactNode, 'Span', segs, startX, y, contactSizePt, contactLineMm);
       y += contactLineMm;
     }
   }
 
-  y += 2.2; // pb-1.5 + mb-2.5 visual spacing below header
+  y += 2.2;
 
   // ==================== 2. EDUCATION ====================
   if (education.length > 0) {
@@ -688,7 +993,7 @@ export async function buildResumePdf(
 
       const leftLines = wrapRichRuns(
         pdf,
-        fontName,
+        fontRegistry,
         [
           { text: `${leftItem.label} `, style: 'bold' },
           { text: leftItem.value, style: 'normal' },
@@ -700,7 +1005,7 @@ export async function buildResumePdf(
       const rightLines = rightItem
         ? wrapRichRuns(
             pdf,
-            fontName,
+            fontRegistry,
             [
               { text: `${rightItem.label} `, style: 'bold' },
               { text: rightItem.value, style: 'normal' },
@@ -714,16 +1019,18 @@ export async function buildResumePdf(
       const rowHeight = rowLinesCount * bodyLineMm;
       ensureSpace(rowHeight);
 
-      // Draw left column cell
+      const leftNode = tagger.createContainer('P', tagger.documentNode);
       leftLines.forEach((line, lIdx) => {
-        drawRichLine(pdf, fontName, line, MARGIN_LEFT_MM, y + lIdx * bodyLineMm, bodySizePt, bodyLineMm);
+        drawRichLine(pdf, fontRegistry, tagger, leftNode, 'Span', line, MARGIN_LEFT_MM, y + lIdx * bodyLineMm, bodySizePt, bodyLineMm);
       });
 
-      // Draw right column cell
-      const rightColX = MARGIN_LEFT_MM + skillsColWidthMm + skillsColGapMm;
-      rightLines.forEach((line, lIdx) => {
-        drawRichLine(pdf, fontName, line, rightColX, y + lIdx * bodyLineMm, bodySizePt, bodyLineMm);
-      });
+      if (rightLines.length > 0) {
+        const rightNode = tagger.createContainer('P', tagger.documentNode);
+        const rightColX = MARGIN_LEFT_MM + skillsColWidthMm + skillsColGapMm;
+        rightLines.forEach((line, lIdx) => {
+          drawRichLine(pdf, fontRegistry, tagger, rightNode, 'Span', line, rightColX, y + lIdx * bodyLineMm, bodySizePt, bodyLineMm);
+        });
+      }
 
       y += rowHeight;
       if (i + 2 < skillEntries.length) {

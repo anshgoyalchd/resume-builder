@@ -26,9 +26,27 @@ export const App: React.FC = () => {
 
   const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const [isCompactMode, setIsCompactMode] = useState(false);
+  const [fontSize, setFontSize] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('resume_font_size_pt');
+      const parsed = saved ? parseFloat(saved) : NaN;
+      if (!Number.isNaN(parsed) && parsed >= 8 && parsed <= 11.5) return parsed;
+    } catch {
+      // Ignore storage errors
+    }
+    return 9.5;
+  });
   const [mobileTab, setMobileTab] = useState<'form' | 'preview'>('form');
   const resumeRef = useRef<HTMLDivElement>(null);
+
+  const handleFontSizeChange = (nextSize: number) => {
+    setFontSize(nextSize);
+    try {
+      localStorage.setItem('resume_font_size_pt', String(nextSize));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const handleExportPdf = async () => {
     setIsExportingPdf(true);
@@ -36,7 +54,7 @@ export const App: React.FC = () => {
       const filename = data.personalInfo.fullName
         ? `${data.personalInfo.fullName.replace(/\s+/g, '_')}_Resume.pdf`
         : 'Resume.pdf';
-      await downloadResumePdf(data, filename, { isCompactMode });
+      await downloadResumePdf(data, filename, { fontSizePt: fontSize });
     } catch (err) {
       console.error('Failed to download PDF:', err);
       alert('Could not generate PDF. Please try using the Print button to save as PDF.');
@@ -149,8 +167,8 @@ export const App: React.FC = () => {
           <PreviewPanel
             data={data}
             resumeRef={resumeRef}
-            isCompactMode={isCompactMode}
-            onToggleCompactMode={() => setIsCompactMode((prev) => !prev)}
+            fontSize={fontSize}
+            onChangeFontSize={handleFontSizeChange}
           />
         </section>
       </main>

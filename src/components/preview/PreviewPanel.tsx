@@ -1,26 +1,39 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { ZoomIn, ZoomOut, Maximize2, CheckCircle2 } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, Minus, Plus } from 'lucide-react';
 import { ResumeData } from '../../types/resume';
 import { ResumeDocument } from './ResumeDocument';
 import { OverflowBanner } from './OverflowBanner';
 import { useOverflowDetector } from '../../hooks/useOverflowDetector';
 
+const MIN_FONT_SIZE = 8.0;
+const MAX_FONT_SIZE = 11.5;
+const DEFAULT_FONT_SIZE = 9.5;
+const FONT_STEP = 0.5;
+
 interface PreviewPanelProps {
   data: ResumeData;
   resumeRef: React.RefObject<HTMLDivElement>;
-  isCompactMode: boolean;
-  onToggleCompactMode: () => void;
+  fontSize: number;
+  onChangeFontSize: (size: number) => void;
 }
 
 export const PreviewPanel: React.FC<PreviewPanelProps> = ({
   data,
   resumeRef,
-  isCompactMode,
-  onToggleCompactMode,
+  fontSize,
+  onChangeFontSize,
 }) => {
   const [zoom, setZoom] = useState<number>(0.85);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+
+  const handleDecreaseFont = () =>
+    onChangeFontSize(Math.max(MIN_FONT_SIZE, Math.round((fontSize - FONT_STEP) * 10) / 10));
+  const handleIncreaseFont = () =>
+    onChangeFontSize(Math.min(MAX_FONT_SIZE, Math.round((fontSize + FONT_STEP) * 10) / 10));
+  const handleResetFont = () => onChangeFontSize(DEFAULT_FONT_SIZE);
+  const isCompactActive = fontSize <= 9.0;
+  const handleToggleCompact = () => onChangeFontSize(isCompactActive ? DEFAULT_FONT_SIZE : 9.0);
 
   // Measure overflow against standard A4 element
   const overflowStatus = useOverflowDetector(resumeRef, contentRef);
@@ -88,6 +101,39 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
             <Maximize2 size={12} />
             <span>Fit</span>
           </button>
+
+          <div className="w-[1px] h-3.5 bg-gray-200 mx-1.5" />
+
+          {/* Font size adjuster */}
+          <div className="flex items-center gap-0.5" title="Adjust resume font size (preview & PDF)">
+            <span className="text-[11px] font-medium text-gray-400 mr-0.5 select-none">Font</span>
+            <button
+              type="button"
+              onClick={handleDecreaseFont}
+              disabled={fontSize <= MIN_FONT_SIZE}
+              className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-900 disabled:opacity-35 disabled:hover:bg-transparent transition-colors"
+              title="Decrease font size"
+            >
+              <Minus size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={handleResetFont}
+              className="text-[12px] font-medium px-1.5 py-0.5 rounded hover:bg-gray-100 text-gray-700 min-w-[38px] text-center transition-colors"
+              title="Reset font size to 9.5pt"
+            >
+              {fontSize}pt
+            </button>
+            <button
+              type="button"
+              onClick={handleIncreaseFont}
+              disabled={fontSize >= MAX_FONT_SIZE}
+              className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-900 disabled:opacity-35 disabled:hover:bg-transparent transition-colors"
+              title="Increase font size"
+            >
+              <Plus size={12} />
+            </button>
+          </div>
         </div>
 
         {!overflowStatus.isOverflowing && (
@@ -103,8 +149,8 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
         <div className="px-4 pt-2.5 shrink-0">
           <OverflowBanner
             status={overflowStatus}
-            isCompactMode={isCompactMode}
-            onToggleCompactMode={onToggleCompactMode}
+            isCompactMode={isCompactActive}
+            onToggleCompactMode={handleToggleCompact}
           />
         </div>
       )}
@@ -126,7 +172,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
             ref={resumeRef}
             contentRef={contentRef}
             data={data}
-            isCompactMode={isCompactMode}
+            fontSize={fontSize}
           />
 
           {/* Visual page overflow indicator line if content extends past single page */}
