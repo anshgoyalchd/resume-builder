@@ -674,7 +674,17 @@ export async function buildResumePdf(
     putOnlyUsedFonts: true,
   });
 
-  const { personalInfo, education, skills, experience, projects, hackathons, certifications } = data;
+  const { personalInfo, skills } = data;
+  const hiddenSections = data.hiddenSections ?? [];
+  const showSection = (key: string) => !hiddenSections.includes(key as never);
+
+  const education = showSection('education') ? data.education.filter((i) => !i.hidden) : [];
+  const experience = showSection('experience') ? data.experience.filter((i) => !i.hidden) : [];
+  const projects = showSection('projects') ? data.projects.filter((i) => !i.hidden) : [];
+  const hackathons = showSection('hackathons') ? data.hackathons.filter((i) => !i.hidden) : [];
+  const certifications = showSection('certifications') ? data.certifications.filter((i) => !i.hidden) : [];
+  const showSkills = showSection('skills');
+
   const fullName = (personalInfo.fullName || 'Resume').trim();
 
   // Set standard PDF Document Information metadata
@@ -984,7 +994,7 @@ export async function buildResumePdf(
     });
   }
 
-  if (skillEntries.length > 0) {
+  if (showSkills && skillEntries.length > 0) {
     drawSectionHeading('Technical Skills', bodyLineMm);
 
     for (let i = 0; i < skillEntries.length; i += 2) {

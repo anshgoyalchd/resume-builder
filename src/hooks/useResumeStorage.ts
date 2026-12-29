@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ResumeData } from '../types/resume';
+import { ResumeData, ResumeSectionKey } from '../types/resume';
 import { initialSampleData } from '../data/initialData';
 import { emptyResumeData } from '../data/emptyData';
 
@@ -99,6 +99,19 @@ export function useResumeStorage() {
     setData(prev => ({ ...prev, certifications }));
   }, []);
 
+  const toggleSectionVisibility = useCallback((section: ResumeSectionKey) => {
+    setData(prev => {
+      const current = prev.hiddenSections ?? [];
+      const exists = current.includes(section);
+      return {
+        ...prev,
+        hiddenSections: exists
+          ? current.filter(s => s !== section)
+          : [...current, section],
+      };
+    });
+  }, []);
+
   return {
     data,
     setData,
@@ -113,5 +126,6 @@ export function useResumeStorage() {
     updateProjects,
     updateHackathons,
     updateCertifications,
+    toggleSectionVisibility,
   };
 }

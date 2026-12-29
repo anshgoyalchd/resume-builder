@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Trash2, GraduationCap } from 'lucide-react';
+import { Plus, Trash2, GraduationCap, Eye, EyeOff } from 'lucide-react';
 import { EducationItem } from '../../types/resume';
 import { InputField } from '../common/InputField';
 
@@ -41,19 +41,44 @@ export const EducationForm: React.FC<EducationFormProps> = ({ education, onChang
     <div className="space-y-4">
       {/* College / University */}
       {collegeItem && (
-        <div className="p-3.5 bg-gray-50/70 border border-gray-200 rounded-lg space-y-3">
+        <div
+          className={`p-3.5 border rounded-lg space-y-3 transition-opacity ${
+            collegeItem.hidden
+              ? 'bg-gray-50/40 border-dashed border-gray-300 opacity-60'
+              : 'bg-gray-50/70 border-gray-200'
+          }`}
+        >
           <div className="flex items-center justify-between pb-1 border-b border-gray-200">
             <span className="text-[13px] font-semibold text-gray-800 flex items-center gap-1.5">
               <GraduationCap size={15} className="text-blue-600" /> College / University
+              {collegeItem.hidden && (
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/80">
+                  Hidden
+                </span>
+              )}
             </span>
-            <button
-              type="button"
-              onClick={() => handleDelete(collegeItem.id)}
-              className="text-gray-400 hover:text-red-500 p-1 rounded"
-              title="Remove college entry"
-            >
-              <Trash2 size={13} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleUpdate(collegeItem.id, { hidden: !collegeItem.hidden })}
+                className={`p-1 rounded transition-colors ${
+                  collegeItem.hidden
+                    ? 'text-amber-600 bg-amber-50 hover:bg-amber-100'
+                    : 'text-gray-400 hover:text-gray-700 hover:bg-gray-100'
+                }`}
+                title={collegeItem.hidden ? 'Show on resume' : 'Hide from resume'}
+              >
+                {collegeItem.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(collegeItem.id)}
+                className="text-gray-400 hover:text-red-500 p-1 rounded"
+                title="Remove college entry"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -99,19 +124,44 @@ export const EducationForm: React.FC<EducationFormProps> = ({ education, onChang
 
       {/* Class 12 */}
       {class12Item && (
-        <div className="p-3.5 bg-gray-50/70 border border-gray-200 rounded-lg space-y-3">
+        <div
+          className={`p-3.5 border rounded-lg space-y-3 transition-opacity ${
+            class12Item.hidden
+              ? 'bg-gray-50/40 border-dashed border-gray-300 opacity-60'
+              : 'bg-gray-50/70 border-gray-200'
+          }`}
+        >
           <div className="flex items-center justify-between pb-1 border-b border-gray-200">
-            <span className="text-[13px] font-semibold text-gray-800">
+            <span className="text-[13px] font-semibold text-gray-800 flex items-center gap-1.5">
               Class 12 (Senior Secondary)
+              {class12Item.hidden && (
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/80">
+                  Hidden
+                </span>
+              )}
             </span>
-            <button
-              type="button"
-              onClick={() => handleDelete(class12Item.id)}
-              className="text-gray-400 hover:text-red-500 p-1 rounded"
-              title="Remove Class 12 entry"
-            >
-              <Trash2 size={13} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleUpdate(class12Item.id, { hidden: !class12Item.hidden })}
+                className={`p-1 rounded transition-colors ${
+                  class12Item.hidden
+                    ? 'text-amber-600 bg-amber-50 hover:bg-amber-100'
+                    : 'text-gray-400 hover:text-gray-700 hover:bg-gray-100'
+                }`}
+                title={class12Item.hidden ? 'Show on resume' : 'Hide from resume'}
+              >
+                {class12Item.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(class12Item.id)}
+                className="text-gray-400 hover:text-red-500 p-1 rounded"
+                title="Remove Class 12 entry"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -157,19 +207,44 @@ export const EducationForm: React.FC<EducationFormProps> = ({ education, onChang
 
       {/* Class 10 */}
       {class10Item && (
-        <div className="p-3.5 bg-gray-50/70 border border-gray-200 rounded-lg space-y-3">
+        <div
+          className={`p-3.5 border rounded-lg space-y-3 transition-opacity ${
+            class10Item.hidden
+              ? 'bg-gray-50/40 border-dashed border-gray-300 opacity-60'
+              : 'bg-gray-50/70 border-gray-200'
+          }`}
+        >
           <div className="flex items-center justify-between pb-1 border-b border-gray-200">
-            <span className="text-[13px] font-semibold text-gray-800">
+            <span className="text-[13px] font-semibold text-gray-800 flex items-center gap-1.5">
               Class 10 (Secondary)
+              {class10Item.hidden && (
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/80">
+                  Hidden
+                </span>
+              )}
             </span>
-            <button
-              type="button"
-              onClick={() => handleDelete(class10Item.id)}
-              className="text-gray-400 hover:text-red-500 p-1 rounded"
-              title="Remove Class 10 entry"
-            >
-              <Trash2 size={13} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleUpdate(class10Item.id, { hidden: !class10Item.hidden })}
+                className={`p-1 rounded transition-colors ${
+                  class10Item.hidden
+                    ? 'text-amber-600 bg-amber-50 hover:bg-amber-100'
+                    : 'text-gray-400 hover:text-gray-700 hover:bg-gray-100'
+                }`}
+                title={class10Item.hidden ? 'Show on resume' : 'Hide from resume'}
+              >
+                {class10Item.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(class10Item.id)}
+                className="text-gray-400 hover:text-red-500 p-1 rounded"
+                title="Remove Class 10 entry"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -215,19 +290,45 @@ export const EducationForm: React.FC<EducationFormProps> = ({ education, onChang
 
       {/* Custom Education Items */}
       {customItems.map((item) => (
-        <div key={item.id} className="p-3.5 bg-gray-50/70 border border-gray-200 rounded-lg space-y-3">
+        <div
+          key={item.id}
+          className={`p-3.5 border rounded-lg space-y-3 transition-opacity ${
+            item.hidden
+              ? 'bg-gray-50/40 border-dashed border-gray-300 opacity-60'
+              : 'bg-gray-50/70 border-gray-200'
+          }`}
+        >
           <div className="flex items-center justify-between pb-1 border-b border-gray-200">
-            <span className="text-[13px] font-semibold text-gray-800">
+            <span className="text-[13px] font-semibold text-gray-800 flex items-center gap-1.5">
               Additional Degree / Institution
+              {item.hidden && (
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/80">
+                  Hidden
+                </span>
+              )}
             </span>
-            <button
-              type="button"
-              onClick={() => handleDelete(item.id)}
-              className="text-gray-400 hover:text-red-500 p-1 rounded"
-              title="Remove entry"
-            >
-              <Trash2 size={13} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleUpdate(item.id, { hidden: !item.hidden })}
+                className={`p-1 rounded transition-colors ${
+                  item.hidden
+                    ? 'text-amber-600 bg-amber-50 hover:bg-amber-100'
+                    : 'text-gray-400 hover:text-gray-700 hover:bg-gray-100'
+                }`}
+                title={item.hidden ? 'Show on resume' : 'Hide from resume'}
+              >
+                {item.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(item.id)}
+                className="text-gray-400 hover:text-red-500 p-1 rounded"
+                title="Remove entry"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

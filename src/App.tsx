@@ -22,6 +22,7 @@ export const App: React.FC = () => {
     updateProjects,
     updateHackathons,
     updateCertifications,
+    toggleSectionVisibility,
   } = useResumeStorage();
 
   const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
@@ -154,6 +155,7 @@ export const App: React.FC = () => {
             onUpdateProjects={updateProjects}
             onUpdateHackathons={updateHackathons}
             onUpdateCertifications={updateCertifications}
+            onToggleSectionVisibility={toggleSectionVisibility}
             onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
           />
         </section>

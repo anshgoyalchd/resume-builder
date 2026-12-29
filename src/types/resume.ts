@@ -9,6 +9,14 @@ export interface PersonalInfo {
 
 export type EducationLevel = 'college' | 'class12' | 'class10' | 'custom';
 
+export type ResumeSectionKey =
+  | 'education'
+  | 'skills'
+  | 'experience'
+  | 'projects'
+  | 'hackathons'
+  | 'certifications';
+
 export interface EducationItem {
   id: string;
   type: EducationLevel;
@@ -18,6 +26,7 @@ export interface EducationItem {
   score: string; // e.g. "CGPA: 7.75/10.0", "82.4%", "92.4%"
   startDate?: string;
   endDate: string; // e.g. "July 2024 – May 2028", "2024", "2022"
+  hidden?: boolean;
 }
 
 export interface SkillCategory {
@@ -44,6 +53,7 @@ export interface ExperienceItem {
   endDate: string;
   current: boolean;
   bullets: string[];
+  hidden?: boolean;
 }
 
 export interface ProjectItem {
@@ -53,6 +63,7 @@ export interface ProjectItem {
   githubUrl?: string;
   technologies: string;
   bullets: string[];
+  hidden?: boolean;
 }
 
 export interface HackathonItem {
@@ -62,6 +73,7 @@ export interface HackathonItem {
   role: string;
   year: string;
   bullets: string[];
+  hidden?: boolean;
 }
 
 export interface CertificationItem {
@@ -70,6 +82,7 @@ export interface CertificationItem {
   issuer: string;
   year?: string;
   url?: string;
+  hidden?: boolean;
 }
 
 export interface ResumeData {
@@ -80,4 +93,5 @@ export interface ResumeData {
   projects: ProjectItem[];
   hackathons: HackathonItem[];
   certifications: CertificationItem[];
+  hiddenSections?: ResumeSectionKey[];
 }

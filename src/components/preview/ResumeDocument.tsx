@@ -21,7 +21,17 @@ const SectionHeading: React.FC<{ title: string; headingSizePt: number }> = ({ ti
 
 export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
   ({ data, fontSize = 9.5, contentRef }, ref) => {
-    const { personalInfo, education, skills, experience, projects, hackathons, certifications } = data;
+    const { personalInfo, skills } = data;
+    const hiddenSections = data.hiddenSections ?? [];
+    const showSection = (key: string) => !hiddenSections.includes(key as never);
+
+    const education = showSection('education') ? data.education.filter((i) => !i.hidden) : [];
+    const experience = showSection('experience') ? data.experience.filter((i) => !i.hidden) : [];
+    const projects = showSection('projects') ? data.projects.filter((i) => !i.hidden) : [];
+    const hackathons = showSection('hackathons') ? data.hackathons.filter((i) => !i.hidden) : [];
+    const certifications = showSection('certifications') ? data.certifications.filter((i) => !i.hidden) : [];
+    const showSkills = showSection('skills');
+
     const secondarySizePt = Math.max(7.5, fontSize - 0.5);
     const headingSizePt = fontSize + 1.5;
     const nameSizePt = Math.max(18, Math.min(26, 22 + (fontSize - 9.5) * 1.2));
@@ -30,9 +40,11 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
     const hasData =
       personalInfo.fullName ||
       education.length > 0 ||
-      skills.languages ||
+      (showSkills && skills.languages) ||
       experience.length > 0 ||
-      projects.length > 0;
+      projects.length > 0 ||
+      hackathons.length > 0 ||
+      certifications.length > 0;
 
     const formatDates = (start: string, end: string, current: boolean) => {
       if (!start) return current ? 'Present' : end;
@@ -207,7 +219,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
               )}
 
               {/* ==================== 3. TECHNICAL SKILLS ==================== */}
-              {(skills.languages ||
+              {showSkills && (skills.languages ||
                 skills.frontend ||
                 skills.backend ||
                 skills.databases ||

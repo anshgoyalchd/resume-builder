@@ -1,5 +1,5 @@
 import React from 'react';
-import { ResumeData } from '../../types/resume';
+import { ResumeData, ResumeSectionKey } from '../../types/resume';
 import { CollapsibleSection } from './CollapsibleSection';
 import { PersonalInfoForm } from './PersonalInfoForm';
 import { EducationForm } from './EducationForm';
@@ -18,6 +18,7 @@ interface FormPanelProps {
   onUpdateProjects: (projects: ResumeData['projects']) => void;
   onUpdateHackathons: (hackathons: ResumeData['hackathons']) => void;
   onUpdateCertifications: (certifications: ResumeData['certifications']) => void;
+  onToggleSectionVisibility: (section: ResumeSectionKey) => void;
   onOpenApiKeyModal: () => void;
 }
 
@@ -30,8 +31,12 @@ export const FormPanel: React.FC<FormPanelProps> = ({
   onUpdateProjects,
   onUpdateHackathons,
   onUpdateCertifications,
+  onToggleSectionVisibility,
   onOpenApiKeyModal,
 }) => {
+  const hiddenSections = data.hiddenSections ?? [];
+  const isSectionHidden = (key: ResumeSectionKey) => hiddenSections.includes(key);
+
   return (
     <div id="form-panel-container" className="h-full overflow-y-auto px-5 py-3 space-y-2">
 
@@ -49,6 +54,8 @@ export const FormPanel: React.FC<FormPanelProps> = ({
         title="Education"
         badge={data.education.length}
         defaultOpen={true}
+        isHidden={isSectionHidden('education')}
+        onToggleVisibility={() => onToggleSectionVisibility('education')}
       >
         <EducationForm education={data.education} onChange={onUpdateEducation} />
       </CollapsibleSection>
@@ -57,6 +64,8 @@ export const FormPanel: React.FC<FormPanelProps> = ({
       <CollapsibleSection
         title="Technical Skills"
         defaultOpen={false}
+        isHidden={isSectionHidden('skills')}
+        onToggleVisibility={() => onToggleSectionVisibility('skills')}
       >
         <TechnicalSkillsForm skills={data.skills} onChange={onUpdateSkills} />
       </CollapsibleSection>
@@ -66,6 +75,8 @@ export const FormPanel: React.FC<FormPanelProps> = ({
         title="Experience"
         badge={data.experience.length}
         defaultOpen={true}
+        isHidden={isSectionHidden('experience')}
+        onToggleVisibility={() => onToggleSectionVisibility('experience')}
       >
         <ExperienceForm
           experience={data.experience}
@@ -79,6 +90,8 @@ export const FormPanel: React.FC<FormPanelProps> = ({
         title="Projects"
         badge={data.projects.length}
         defaultOpen={true}
+        isHidden={isSectionHidden('projects')}
+        onToggleVisibility={() => onToggleSectionVisibility('projects')}
       >
         <ProjectsForm
           projects={data.projects}
@@ -92,6 +105,8 @@ export const FormPanel: React.FC<FormPanelProps> = ({
         title="Hackathons & Competitions"
         badge={data.hackathons.length}
         defaultOpen={false}
+        isHidden={isSectionHidden('hackathons')}
+        onToggleVisibility={() => onToggleSectionVisibility('hackathons')}
       >
         <HackathonsForm
           hackathons={data.hackathons}
@@ -105,6 +120,8 @@ export const FormPanel: React.FC<FormPanelProps> = ({
         title="Certifications"
         badge={data.certifications.length}
         defaultOpen={false}
+        isHidden={isSectionHidden('certifications')}
+        onToggleVisibility={() => onToggleSectionVisibility('certifications')}
       >
         <CertificationsForm
           certifications={data.certifications}
