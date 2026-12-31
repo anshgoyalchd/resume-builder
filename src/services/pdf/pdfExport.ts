@@ -713,11 +713,11 @@ export async function buildResumePdf(
   const nameSizePt = Math.max(18, Math.min(26, 22 + (bodySizePt - 9.5) * 1.2));
 
   // Spacing tokens converted from Tailwind/px values in ResumeDocument.tsx
-  const sectionGapMm = 3.5 * PX_TO_MM;
-  const entryGapMm = 3.0 * PX_TO_MM;
-  const eduGroupGapMm = 3.0 * PX_TO_MM;
-  const bulletGapMm = 1.2 * PX_TO_MM;
-  const bulletTopGapMm = 1.5 * PX_TO_MM;
+  const sectionGapMm = 5 * PX_TO_MM; // mb-[5px]
+  const entryGapMm = 3.5 * PX_TO_MM; // space-y-[3.5px]
+  const eduGroupGapMm = 4 * PX_TO_MM; // space-y-[4px]
+  const bulletGapMm = 1.5 * PX_TO_MM; // space-y-[1.5px]
+  const bulletTopGapMm = 2 * PX_TO_MM; // mt-[2px]
   const bulletTextGapMm = 1.5 * 4 * PX_TO_MM; // gap-1.5 (6px = 1.59mm)
   const skillsColGapMm = 6 * 4 * PX_TO_MM; // gap-x-6 (24px = 6.35mm)
   const skillsColWidthMm = (CONTENT_WIDTH_MM - skillsColGapMm) / 2;
@@ -735,7 +735,7 @@ export async function buildResumePdf(
 
   const drawSectionHeading = (title: string, minFollowingMm: number = bodyLineMm * 2) => {
     const headingTextMm = sectionSizePt * PT_TO_MM;
-    const headingBlockMm = headingTextMm * 0.78 + 0.7 + 0.2 + 0.75;
+    const headingBlockMm = headingTextMm + 0.55 + 0.2 + 1.1;
     ensureSpace(headingBlockMm + minFollowingMm);
 
     const upper = title.toUpperCase();
@@ -749,12 +749,12 @@ export async function buildResumePdf(
       });
     });
 
-    const ruleY = y + headingTextMm * 0.78 + 0.7;
+    const ruleY = y + headingTextMm * 0.78 + 1.15;
     pdf.setDrawColor(0, 0, 0);
     pdf.setLineWidth(0.2); // ~0.75px crisp rule
     pdf.line(MARGIN_LEFT_MM, ruleY, MARGIN_LEFT_MM + CONTENT_WIDTH_MM, ruleY);
 
-    y = ruleY + 0.75;
+    y = ruleY + 1.05;
   };
 
   const drawBullets = (bullets: string[]) => {
@@ -950,7 +950,7 @@ export async function buildResumePdf(
     }
   }
 
-  y += 1.6;
+  y += 2.2;
 
   // ==================== 2. EDUCATION ====================
   if (education.length > 0) {
