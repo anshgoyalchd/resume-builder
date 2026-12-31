@@ -488,11 +488,12 @@ function wrapRichRuns(
 
   for (const run of runs) {
     if (!run.text) continue;
+    const normalizedText = run.text.replace(/\t+/g, ' ').replace(/ {2,}/g, ' ');
     const sizePt = run.sizePt ?? defaultSizePt;
     setStyledFont(pdf, registry, run.style);
     pdf.setFontSize(sizePt);
 
-    const tokens = run.text.split(/(\s+)/);
+    const tokens = normalizedText.split(/(\s+)/);
     for (const token of tokens) {
       if (!token) continue;
       const isSpace = /^\s+$/.test(token);
@@ -834,7 +835,7 @@ export async function buildResumePdf(
       });
     const rightWidth = measureLineWidth(rightSegs);
 
-    const minGapMm = rightWidth > 0 ? 4.2 : 0;
+    const minGapMm = rightWidth > 0 ? 2.5 : 0;
     const leftMaxWidth = Math.max(30, CONTENT_WIDTH_MM - rightWidth - minGapMm);
     const leftLines = wrapRichRuns(pdf, fontRegistry, leftRuns, rowSizePt, leftMaxWidth);
 
