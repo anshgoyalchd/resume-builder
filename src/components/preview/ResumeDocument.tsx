@@ -130,14 +130,14 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                 </h1>
 
                 {/* Compact single-line contact information */}
-                <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-black mt-1.5 font-latex">
+                <div className="flex flex-wrap items-center justify-center gap-y-0.5 text-black mt-1.5 font-latex">
                   {personalInfo.phone && (
                     <a href={`tel:${personalInfo.phone.replace(/\s+/g, '')}`} className="text-black hover:underline">
                       {personalInfo.phone}
                     </a>
                   )}
 
-                  {personalInfo.phone && personalInfo.email && <span className="select-none">|</span>}
+                  {personalInfo.phone && personalInfo.email && <span className="select-none mx-1">|</span>}
                   {personalInfo.email && (
                     <a
                       href={`mailto:${personalInfo.email}`}
@@ -147,7 +147,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                     </a>
                   )}
 
-                  {personalInfo.email && personalInfo.linkedin && <span className="select-none">|</span>}
+                  {personalInfo.email && personalInfo.linkedin && <span className="select-none mx-1">|</span>}
                   {personalInfo.linkedin && (
                     <a
                       href={personalInfo.linkedin.startsWith('http') ? personalInfo.linkedin : `https://${personalInfo.linkedin}`}
@@ -159,7 +159,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                     </a>
                   )}
 
-                  {personalInfo.linkedin && personalInfo.github && <span className="select-none">|</span>}
+                  {personalInfo.linkedin && personalInfo.github && <span className="select-none mx-1">|</span>}
                   {personalInfo.github && (
                     <a
                       href={personalInfo.github.startsWith('http') ? personalInfo.github : `https://${personalInfo.github}`}
@@ -172,7 +172,7 @@ export const ResumeDocument = forwardRef<HTMLDivElement, ResumeDocumentProps>(
                   )}
 
                   {(personalInfo.github || personalInfo.linkedin || personalInfo.email) && personalInfo.portfolio && (
-                    <span className="select-none">|</span>
+                    <span className="select-none mx-1">|</span>
                   )}
                   {personalInfo.portfolio && (
                     <a

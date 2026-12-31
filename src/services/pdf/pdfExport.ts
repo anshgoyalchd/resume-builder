@@ -907,7 +907,7 @@ export async function buildResumePdf(
   if (contactItems.length > 0) {
     const contactSizePt = bodySizePt;
     const contactLineMm = contactSizePt * PT_TO_MM * 1.25;
-    const sepText = '  |  ';
+    const sepText = ' | ';
 
     setStyledFont(pdf, fontRegistry, 'normal');
     pdf.setFontSize(contactSizePt);
